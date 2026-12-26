@@ -1,6 +1,7 @@
 import {test, describe} from 'node:test';
 import assert from 'node:assert/strict';
 
+import {parseConfig} from '../lib/config.js';
 import {createInstaller, envVarName, instanceName} from '../lib/install.js';
 
 const installer = createInstaller({
@@ -52,6 +53,39 @@ describe('envFile', () => {
         assert.doesNotMatch(out, /^FOO2MQTT_(NAME|MQTT_USERNAME|MQTT_PASSWORD|POLL_INTERVAL|INSTALL)=/m);
         assert.match(out, /foo2mqtt@foo\.service/);
         assert.match(out, /broker\.env/);
+    });
+
+    describe('the broker', () => {
+        const envFile = (args, env = {}, envOptions) => {
+            const argv = parseConfig({
+                pkg: {name: 'foo2mqtt', version: '1.0.0'},
+                defaults: {name: 'foo'},
+                argv: ['--install', ...args],
+                env,
+            });
+            const i = envOptions
+                ? createInstaller({service: 'foo2mqtt', envPrefix: 'FOO2MQTT', envOptions})
+                : installer;
+            return i.envFile(argv);
+        };
+
+        test('nothing given: no line, so that broker.env applies', () => {
+            assert.doesNotMatch(envFile([]), /^FOO2MQTT_MQTT_/m);
+            assert.doesNotMatch(envFile([], {}, ['mqttUrl', 'verbosity']), /^FOO2MQTT_MQTT_/m);
+            assert.match(envFile([]), /^FOO2MQTT_VERBOSITY=info$/m); // other defaults are written as before
+        });
+
+        test('given on the command line, also as the alias and also when it equals the default', () => {
+            assert.match(envFile(['--mqtt-url', 'mqtt://b']), /^FOO2MQTT_MQTT_URL=mqtt:\/\/b$/m);
+            assert.match(envFile(['-u', 'mqtt://localhost']), /^FOO2MQTT_MQTT_URL=mqtt:\/\/localhost$/m);
+            assert.match(envFile(['--url=mqtt://b'], {}, ['mqttUrl']), /^FOO2MQTT_MQTT_URL=mqtt:\/\/b$/m);
+            assert.match(envFile(['--mqtt-username', 'me']), /^FOO2MQTT_MQTT_USERNAME=me$/m);
+        });
+
+        test('given in the environment of the installer', () => {
+            assert.match(envFile([], {FOO2MQTT_MQTT_URL: 'mqtt://e'}), /^FOO2MQTT_MQTT_URL=mqtt:\/\/e$/m);
+            assert.match(envFile([], {MQTT_URL: 'mqtt://localhost'}), /^FOO2MQTT_MQTT_URL=mqtt:\/\/localhost$/m);
+        });
     });
 
     test('explicit envOptions list', () => {

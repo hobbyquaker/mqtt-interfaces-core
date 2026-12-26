@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **`--install` without `--mqtt-url` cut the instance off from the host's shared broker.** It wrote
+  the default `mqtt://localhost` into `/etc/<adapter>/<name>.env`, which wins over
+  `/etc/mqtt-interfaces/broker.env`. Broker options are written only when they were given on the
+  command line or in the environment. Existing files are not changed: remove the
+  `<PREFIX>_MQTT_URL` line there to follow `broker.env`.
+
 ## 0.18.0
 
 ### Added
